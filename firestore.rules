@@ -1,0 +1,46 @@
+// firestore.rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helpers
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      // 🔧 Substitua pelo email do admin
+      return isAuth() && request.auth.token.email == "raabybarros02@gmail.com";
+    }
+
+    function isOwner(userId) {
+      return isAuth() && request.auth.uid == userId;
+    }
+
+    // Products: leitura pública, escrita só admin
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Orders: usuário lê/cria os próprios, admin lê todos
+    match /orders/{orderId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuth() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Users: usuário lê/edita o próprio, admin lê todos
+    match /users/{userId} {
+      allow read, update: if isOwner(userId) || isAdmin();
+      allow create: if isAuth() && request.auth.uid == userId;
+    }
+
+    // Coupons: leitura autenticada, escrita admin
+    match /coupons/{couponId} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+  }
+}
