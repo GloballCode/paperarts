@@ -9,9 +9,6 @@ import { QrCode, CreditCard, Check, Copy } from "lucide-react";
 import toast from "react-hot-toast";
 import "./Checkout.css";
 
-// 🔧 PIX: substitua com sua chave PIX real
-const PIX_KEY = "SEU_EMAIL_OU_CHAVE_PIX@email.com";
-const PIX_RECEIVER = "PaperArts";
 
 export default function Checkout() {
   const { items, total, coupon, clearCart } = useCart();
@@ -41,17 +38,23 @@ export default function Checkout() {
   }
 
   async function handlePixConfirm() {
-    setLoading(true);
     try {
-      // In production: integrate with payment gateway (Mercado Pago, PagSeguro, etc.)
-      // For now, creates order as "pending_pix" and admin confirms manually
-      const id = await createOrder("pix", "pending_pix");
+      setLoading(true);
+
+      const id = await createOrder(
+        "mercado_pago",
+        "aguardando_pagamento"
+      );
+
       setOrderId(id);
-      setStep("success");
-      toast.success("Pedido registrado! Aguardando confirmação do PIX.");
+
+      window.location.href =
+        "https://mpago.la/2VUNTFB";
+
     } catch (err) {
       toast.error("Erro ao criar pedido");
     }
+
     setLoading(false);
   }
 
@@ -76,9 +79,6 @@ export default function Checkout() {
     }
     setLoading(false);
   }
-
-  // Simple PIX QR code placeholder (in production: use payment API)
-  const pixCode = `00020126580014BR.GOV.BCB.PIX0136${PIX_KEY}5204000053039865406${total.toFixed(2)}5802BR5913${PIX_RECEIVER}6009SAO PAULO62070503***6304`;
 
   if (step === "success") return (
     <div className="checkout-success">
@@ -151,19 +151,9 @@ export default function Checkout() {
                 <div className="pix-section">
                   <div className="pix-qr">
                     <QrCode size={120} color="var(--rose-500)" />
-                    <p className="pix-hint">QR Code gerado pela API de pagamento</p>
-                  </div>
-                  <div className="pix-key-section">
-                    <p className="pix-label">Chave PIX:</p>
-                    <div className="pix-key-row">
-                      <span className="pix-key">{PIX_KEY}</span>
-                      <button
-                        className="btn-copy"
-                        onClick={() => { navigator.clipboard.writeText(PIX_KEY); toast.success("Chave copiada!"); }}
-                      >
-                        <Copy size={14} /> Copiar
-                      </button>
-                    </div>
+                    <p className="pix-hint">
+                      Você será redirecionado para o Mercado Pago
+                    </p>
                   </div>
                   <div className="pix-amount">
                     Valor: <strong>R$ {total.toFixed(2).replace(".", ",")}</strong>
@@ -172,7 +162,7 @@ export default function Checkout() {
                     Após realizar o pagamento, clique em "Confirmar pagamento". Seu pedido será liberado após a confirmação.
                   </p>
                   <button className="btn-pix-confirm" onClick={handlePixConfirm} disabled={loading}>
-                    {loading ? "Processando..." : "✓ Já paguei, confirmar"}
+                    {loading ? "Redirecionando..." : "Pagar com Mercado Pago"}
                   </button>
                   <button className="btn-back-link" onClick={() => setStep("select")}>← Voltar</button>
                 </div>
@@ -201,7 +191,7 @@ export default function Checkout() {
                       placeholder="0000 0000 0000 0000"
                       maxLength={19}
                       value={card.number}
-                      onChange={(e) => setCard({ ...card, number: e.target.value.replace(/\D/g,"").replace(/(\d{4})/g,"$1 ").trim() })}
+                      onChange={(e) => setCard({ ...card, number: e.target.value.replace(/\D/g, "").replace(/(\d{4})/g, "$1 ").trim() })}
                       required
                     />
                   </div>
@@ -224,7 +214,7 @@ export default function Checkout() {
                         placeholder="123"
                         maxLength={4}
                         value={card.cvv}
-                        onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g,"") })}
+                        onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "") })}
                         required
                       />
                     </div>

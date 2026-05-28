@@ -4,8 +4,17 @@ import { useAuth } from "../contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { db } from "../firebase";
 import {
-  collection, addDoc, deleteDoc, doc, getDocs,
-  query, where, orderBy, serverTimestamp
+  collection,
+  addDoc,
+  deleteDoc,
+  doc,
+  getDocs,
+  query,
+  where,
+  orderBy,
+  serverTimestamp,
+  updateDoc,
+  arrayUnion
 } from "firebase/firestore";
 import { Plus, Trash2, Package, DollarSign, BarChart2, X, Upload } from "lucide-react";
 import { format, startOfDay, endOfDay, subDays } from "date-fns";
@@ -13,7 +22,7 @@ import { ptBR } from "date-fns/locale";
 import toast from "react-hot-toast";
 import "./Admin.css";
 
-const CATEGORIES = ["Agendas","Cartões SUS","Cadernetas de Saúde","Painéis de Festa","Etiquetas","Convites","Planejadores","Kits Completos"];
+const CATEGORIES = ["Agendas", "Cartões SUS", "Cadernetas de Saúde", "Painéis de Festa", "Etiquetas", "Convites", "Planejadores", "Kits Completos"];
 
 const EMPTY_PRODUCT = { name: "", description: "", price: "", category: CATEGORIES[0], imageUrl: "", pdfUrl: "", tags: "" };
 
@@ -78,6 +87,30 @@ export default function Admin() {
     }
   }
 
+  async function approveOrder(order) {
+    try {
+      // Atualiza status do pedido
+      await updateDoc(doc(db, "orders", order.id), {
+        status: "paid",
+      });
+
+      // Libera produtos pro usuário
+      await updateDoc(doc(db, "users", order.userId), {
+        purchases: arrayUnion(
+          ...order.items.map((i) => i.id)
+        ),
+      });
+
+      toast.success("Pedido aprovado! 🎉");
+
+      fetchData();
+
+    } catch (err) {
+      console.error(err);
+      toast.error("Erro ao aprovar pedido");
+    }
+  }
+
   // Sales analytics
   const days = parseInt(dateRange);
   const since = subDays(new Date(), days);
@@ -134,11 +167,11 @@ export default function Admin() {
                     <div className="form-row2">
                       <div className="form-group">
                         <label>Nome *</label>
-                        <input type="text" value={form.name} onChange={e => setForm({...form, name: e.target.value})} required />
+                        <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
                       </div>
                       <div className="form-group">
                         <label>Categoria *</label>
-                        <select value={form.category} onChange={e => setForm({...form, category: e.target.value})}>
+                        <select value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
                           {CATEGORIES.map(c => <option key={c}>{c}</option>)}
                         </select>
                       </div>
@@ -146,29 +179,29 @@ export default function Admin() {
 
                     <div className="form-group">
                       <label>Descrição *</label>
-                      <textarea value={form.description} onChange={e => setForm({...form, description: e.target.value})} rows={3} required />
+                      <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows={3} required />
                     </div>
 
                     <div className="form-row2">
                       <div className="form-group">
                         <label>Preço (R$) *</label>
-                        <input type="number" step="0.01" min="0" value={form.price} onChange={e => setForm({...form, price: e.target.value})} required />
+                        <input type="number" step="0.01" min="0" value={form.price} onChange={e => setForm({ ...form, price: e.target.value })} required />
                       </div>
                       <div className="form-group">
                         <label>Tags (separadas por vírgula)</label>
-                        <input type="text" placeholder="agenda, rosa, floral" value={form.tags} onChange={e => setForm({...form, tags: e.target.value})} />
+                        <input type="text" placeholder="agenda, rosa, floral" value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })} />
                       </div>
                     </div>
 
                     <div className="form-group">
                       <label>URL da imagem (capa) *</label>
-                      <input type="url" placeholder="https://..." value={form.imageUrl} onChange={e => setForm({...form, imageUrl: e.target.value})} />
+                      <input type="url" placeholder="https://..." value={form.imageUrl} onChange={e => setForm({ ...form, imageUrl: e.target.value })} />
                       <span className="field-hint">💡 Use Cloudinary (grátis) para hospedar imagens. Veja README.</span>
                     </div>
 
                     <div className="form-group">
                       <label>URL do PDF *</label>
-                      <input type="url" placeholder="https://..." value={form.pdfUrl} onChange={e => setForm({...form, pdfUrl: e.target.value})} required />
+                      <input type="url" placeholder="https://..." value={form.pdfUrl} onChange={e => setForm({ ...form, pdfUrl: e.target.value })} required />
                       <span className="field-hint">💡 Use Cloudinary ou Google Drive (link direto). Veja README.</span>
                     </div>
 
@@ -186,7 +219,7 @@ export default function Admin() {
             {/* Products list */}
             {loading ? (
               <div className="products-list-skeleton">
-                {[...Array(5)].map((_, i) => <div key={i} className="skeleton" style={{height:"72px",borderRadius:"12px"}} />)}
+                {[...Array(5)].map((_, i) => <div key={i} className="skeleton" style={{ height: "72px", borderRadius: "12px" }} />)}
               </div>
             ) : (
               <div className="admin-products-list">
@@ -199,7 +232,7 @@ export default function Admin() {
                       <h4>{p.name}</h4>
                       <span className="badge badge-rose">{p.category}</span>
                     </div>
-                    <span className="apr-price">R$ {p.price?.toFixed(2).replace(".",",")}</span>
+                    <span className="apr-price">R$ {p.price?.toFixed(2).replace(".", ",")}</span>
                     <button className="btn-delete" onClick={() => handleDelete(p.id)}>
                       <Trash2 size={16} />
                     </button>
@@ -226,7 +259,7 @@ export default function Admin() {
             <div className="sales-stats">
               <div className="sales-stat-card">
                 <DollarSign size={22} className="ssc-icon" />
-                <span className="ssc-value">R$ {totalRevenue.toFixed(2).replace(".",",")}</span>
+                <span className="ssc-value">R$ {totalRevenue.toFixed(2).replace(".", ",")}</span>
                 <span className="ssc-label">Receita no período</span>
               </div>
               <div className="sales-stat-card">
@@ -242,7 +275,7 @@ export default function Admin() {
               <div className="sales-stat-card">
                 <DollarSign size={22} className="ssc-icon" />
                 <span className="ssc-value">
-                  R$ {filteredOrders.length > 0 ? (totalRevenue / filteredOrders.length).toFixed(2).replace(".",",") : "0,00"}
+                  R$ {filteredOrders.length > 0 ? (totalRevenue / filteredOrders.length).toFixed(2).replace(".", ",") : "0,00"}
                 </span>
                 <span className="ssc-label">Ticket médio</span>
               </div>
@@ -256,12 +289,12 @@ export default function Admin() {
               ) : filteredOrders.map(o => (
                 <div key={o.id} className="period-order-row">
                   <div>
-                    <p className="por-id">#{o.id.slice(0,8).toUpperCase()}</p>
+                    <p className="por-id">#{o.id.slice(0, 8).toUpperCase()}</p>
                     <p className="por-date">{o.createdAt?.toDate ? format(o.createdAt.toDate(), "dd/MM/yyyy HH:mm") : "—"}</p>
                   </div>
                   <p className="por-user">{o.userEmail}</p>
                   <p className="por-items">{o.items?.length || 0} item(s)</p>
-                  <p className="por-total">R$ {o.total?.toFixed(2).replace(".",",")}</p>
+                  <p className="por-total">R$ {o.total?.toFixed(2).replace(".", ",")}</p>
                 </div>
               ))}
             </div>
@@ -271,19 +304,27 @@ export default function Admin() {
         {/* All orders tab */}
         {tab === "orders" && (
           <div className="admin-content animate-fadeIn">
-            <h3 style={{marginBottom:"20px"}}>Todos os pedidos ({orders.length})</h3>
+            <h3 style={{ marginBottom: "20px" }}>Todos os pedidos ({orders.length})</h3>
             <div className="all-orders">
               {orders.map(o => (
                 <div key={o.id} className="all-order-row">
                   <div>
-                    <p className="por-id">#{o.id.slice(0,8).toUpperCase()}</p>
-                    <p className="por-date">{o.createdAt?.toDate ? format(o.createdAt.toDate(),"dd/MM/yyyy HH:mm") : "—"}</p>
+                    <p className="por-id">#{o.id.slice(0, 8).toUpperCase()}</p>
+                    <p className="por-date">{o.createdAt?.toDate ? format(o.createdAt.toDate(), "dd/MM/yyyy HH:mm") : "—"}</p>
                   </div>
                   <p className="por-user">{o.userEmail}</p>
                   <span className={`order-status-badge status-${o.status}`}>
-                    {o.status === "paid" ? "✓ Pago" : o.status === "pending_pix" ? "⏳ PIX pendente" : o.status}
+                    {o.status === "paid" ? "✓ Pago" : o.status === "pending" ? "⏳ PIX pendente" : o.status}
                   </span>
-                  <p className="por-total">R$ {o.total?.toFixed(2).replace(".",",")}</p>
+                  {o.status !== "paid" && (
+                    <button
+                      className="btn-approve-order"
+                      onClick={() => approveOrder(o)}
+                    >
+                      Aprovar
+                    </button>
+                  )}
+                  <p className="por-total">R$ {o.total?.toFixed(2).replace(".", ",")}</p>
                 </div>
               ))}
             </div>
